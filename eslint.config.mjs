@@ -4,16 +4,16 @@ import tseslint from "typescript-eslint";
 import eslintConfigPrettier from "eslint-config-prettier";
 
 export default [
+  { ignores: ["dist/**", "node_modules/**"] },
   { files: ["**/*.{js,mjs,cjs,ts}"] },
-  { languageOptions: { globals: globals.browser } },
+  { languageOptions: { globals: globals.node } },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
   eslintConfigPrettier,
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
-      "trailingComma": "off",
-      "@typescript-eslint/no-unused-vars": "off",
-    }
-  }
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
+    },
+  },
 ];
