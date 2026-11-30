@@ -59,6 +59,8 @@ export const config = {
     fallbackProvider: provider("AI_FALLBACK_PROVIDER", "none"),
     // Per attempt. Keep primary + fallback under the callers' timeout (gen3-apis waits 120s).
     timeoutMs: int("AI_TIMEOUT_MS", 55_000),
+    // Max cached responses (prompts opt in with cache_ttl). 0 disables caching.
+    cacheMaxEntries: int("AI_CACHE_MAX_ENTRIES", 1000),
     promptsDir: str("PROMPTS_DIR") || path.resolve(__dirname, "../prompts"),
   },
 

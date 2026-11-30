@@ -63,6 +63,7 @@ before(async () => {
   fs.writeFileSync(path.join(promptsDir, "summary.md"), "---\nresponse: json_object\nreasoning: low\ntemperature: 0.1\n---\nReturn JSON.");
   fs.writeFileSync(path.join(promptsDir, "advisor.md"), "---\nresponse: text\n---\nYou advise.");
   fs.writeFileSync(path.join(promptsDir, "dtcLookup.md"), "---\nresponse: json_object\nweb_search: true\n---\nResearch and return JSON.");
+  fs.writeFileSync(path.join(promptsDir, "maintenance.md"), "---\nresponse: json\ncache_ttl: 1h\n---\nReturn JSON.");
   fs.writeFileSync(path.join(promptsDir, "guidance.md"), "<!-- maintainer note -->\nReturn JSON.");
   fs.writeFileSync(path.join(promptsDir, "parts.md"), "---\nresponse: text\n---\nPASTE_PROMPT_HERE");
 
@@ -191,6 +192,22 @@ test("web search prompts skip JSON mode (OpenAI rejects the combination)", async
   const call = mockState.openai.calls[0];
   assert.deepEqual(call.tools, [{ type: "web_search" }]);
   assert.equal(call.text, undefined);
+});
+
+test("cache_ttl: identical requests are served from cache, different input is not", async () => {
+  reset();
+  const a = await post("/v1/maintenance", { message: { year: 2015 } });
+  assert.equal(a.headers.get("x-ai-cache"), "MISS");
+  const b = await post("/v1/maintenance", { message: { year: 2015 } });
+  assert.equal(b.headers.get("x-ai-cache"), "HIT");
+  assert.deepEqual(await b.json(), await a.json());
+  const c = await post("/v1/maintenance", { message: { year: 2016 } });
+  assert.equal(c.headers.get("x-ai-cache"), "MISS");
+  assert.equal(mockState.openai.calls.length, 2, "only cache misses reach the provider");
+  // Prompts without cache_ttl are never cached
+  await post("/v1/summary", { message: "same" });
+  const s2 = await post("/v1/summary", { message: "same" });
+  assert.equal(s2.headers.get("x-ai-cache"), "MISS");
 });
 
 test("guidance unwraps a { reply } wrapper", async () => {

@@ -6,8 +6,10 @@
 //   response: json_object   # json_object: enforce a top-level JSON object (where the provider supports it)
 //                           # json: parse JSON if returned (use for top-level arrays)   text: return as-is
 //   web_search: true        # let the model search the web (OpenAI tool; Perplexity always searches)
+//   search_context: low     # OpenAI search depth: low | medium (default) | high. low = much faster
 //   reasoning: low          # OpenAI reasoning effort: none | low | medium | high (lower = faster)
 //   timeout_ms: 100000      # slow tasks (heavy web research): one long attempt instead of AI_TIMEOUT_MS + retry
+//   cache_ttl: 7d           # reuse answers for identical input: 7d | 24h | 30m | <seconds>. Omit = no cache
 //   temperature: 0.2        # only for non-reasoning models
 //   openai_model: ...       # per-task override of OPENAI_MODEL
 //   perplexity_model: ...   # per-task override of PERPLEXITY_MODEL
@@ -16,6 +18,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config";
+import { parseTtl } from "./cache";
 import { NotConfiguredError } from "./errors";
 
 export type ResponseFormat = "json_object" | "json" | "text";
@@ -25,8 +28,10 @@ export interface PromptDefinition {
   system: string;
   response: ResponseFormat;
   webSearch: boolean;
+  searchContext?: "low" | "medium" | "high";
   reasoning?: ReasoningEffort;
   timeoutMs?: number;
+  cacheTtlMs?: number;
   temperature?: number;
   models: Record<string, string | undefined>;
 }
@@ -66,8 +71,12 @@ function parse(task: string, raw: string): PromptDefinition {
     system,
     response,
     webSearch: meta.web_search === "true",
+    searchContext: ["low", "medium", "high"].includes(meta.search_context)
+      ? (meta.search_context as PromptDefinition["searchContext"])
+      : undefined,
     reasoning,
     timeoutMs: Number(meta.timeout_ms) > 0 ? Number(meta.timeout_ms) : undefined,
+    cacheTtlMs: parseTtl(meta.cache_ttl),
     temperature: Number.isFinite(temperature) ? temperature : undefined,
     models: { openai: meta.openai_model || undefined, perplexity: meta.perplexity_model || undefined },
   };

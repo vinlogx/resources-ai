@@ -29,6 +29,7 @@ export function createAIRouter(chain: () => ProviderName[]): Router {
 
       const result = await runTask(task, message, chain());
       res.setHeader("X-AI-Provider", result.provider);
+      res.setHeader("X-AI-Cache", result.cached ? "HIT" : "MISS");
       if (result.failed.length) res.setHeader("X-AI-Fallback-From", result.failed.map((f) => f.provider).join(","));
       res.json(result.body);
     });

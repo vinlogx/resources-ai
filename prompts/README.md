@@ -33,7 +33,11 @@ response: json_object     # json_object: enforce one JSON object (OpenAI JSON mo
 web_search: true          # live web research (OpenAI web_search tool; Perplexity always searches)
                           # note: OpenAI can't combine this with JSON mode, so the prompt itself
                           # must insist on JSON-only output
-reasoning: low            # OpenAI reasoning effort: none | low | medium | high (lower = faster/cheaper)
+search_context: low       # OpenAI search depth: low | medium | high
+reasoning: none           # OpenAI reasoning effort: none | low | medium | high
+                          # none is the biggest speed lever for web-search prompts (2-4x faster)
+timeout_ms: 45000         # known-slow prompt: one attempt with this timeout, no retry
+cache_ttl: 7d             # reuse the answer for identical input (7d | 24h | 30m | seconds); omit = no cache
 temperature: 0.2          # optional; only for non-reasoning models
 openai_model: gpt-...     # optional per-endpoint override of OPENAI_MODEL
 perplexity_model: sonar   # optional per-endpoint override of PERPLEXITY_MODEL
