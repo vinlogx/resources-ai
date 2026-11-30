@@ -1,7 +1,8 @@
 ---
 response: json
-reasoning: low
-# openai_model:
+reasoning: none
+openai_model: gpt-5.4-mini
+cache_ttl: 7d
 # perplexity_model:
 ---
 <!-- Source: INSPECTIONS_PROMPT_ID (inspection) -->

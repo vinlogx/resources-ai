@@ -34,7 +34,8 @@ export function requestContext(req: Request, res: Response, next: NextFunction) 
   res.on("finish", () => {
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
     const provider = res.getHeader("X-AI-Provider") ?? "-";
-    console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms.toFixed(0)}ms provider=${provider} id=${id}`);
+    const cache = res.getHeader("X-AI-Cache") ?? "-";
+    console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms.toFixed(0)}ms provider=${provider} cache=${cache} id=${id}`);
   });
   next();
 }

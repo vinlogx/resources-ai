@@ -1,7 +1,7 @@
 ---
 response: json_object
 reasoning: low
-# openai_model:
+openai_model: gpt-5.4-mini
 # perplexity_model:
 ---
 <!-- Source: GUIDANCE_PROMPT_ID (repair guidance) -->

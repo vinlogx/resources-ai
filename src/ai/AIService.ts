@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { ProviderName } from "../config";
+import { cached } from "./cache";
 import { NotConfiguredError, ProviderError } from "./errors";
-import { loadPrompt } from "./prompts";
+import { loadPrompt, PromptDefinition } from "./prompts";
 import { complete } from "./providers";
 import { AITask } from "./tasks";
 
@@ -9,6 +11,8 @@ export interface TaskResult {
   model: string;
   /** Fallback providers that were tried and failed before this one answered */
   failed: { provider: ProviderName; error: string }[];
+  /** Served from the response cache (prompt has cache_ttl) */
+  cached: boolean;
   body: Record<string, unknown>;
 }
 
@@ -54,6 +58,15 @@ function shape(task: AITask, text: string, provider: ProviderName): Record<strin
 export async function runTask(task: AITask, message: unknown, chain: ProviderName[]): Promise<TaskResult> {
   const prompt = await loadPrompt(task.key);
   const userContent = JSON.stringify(message);
+  // Prompt text and settings are part of the key, so editing a prompt never serves stale answers
+  const key = createHash("sha256")
+    .update(JSON.stringify([task.key, chain, prompt, userContent]))
+    .digest("hex");
+  const { value, hit } = await cached(key, prompt.cacheTtlMs, () => callChain(task, prompt, userContent, chain));
+  return { ...value, cached: hit };
+}
+
+async function callChain(task: AITask, prompt: PromptDefinition, userContent: string, chain: ProviderName[]): Promise<TaskResult> {
   const failed: TaskResult["failed"] = [];
 
   for (let i = 0; i < chain.length; i++) {
@@ -61,7 +74,7 @@ export async function runTask(task: AITask, message: unknown, chain: ProviderNam
     const isLast = i === chain.length - 1;
     try {
       const result = await complete(provider, prompt, userContent, { maxRetries: isLast ? undefined : 0 });
-      return { provider, model: result.model, failed, body: shape(task, result.text, provider) };
+      return { provider, model: result.model, failed, cached: false, body: shape(task, result.text, provider) };
     } catch (err) {
       if (!(err instanceof ProviderError || err instanceof NotConfiguredError) || isLast) {
         if (failed.length && err instanceof Error) err.message += ` (after: ${failed.map((f) => f.error).join("; ")})`;

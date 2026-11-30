@@ -1,7 +1,9 @@
 ---
 response: json
 web_search: true
-reasoning: low
+reasoning: none
+search_context: low
+cache_ttl: 7d
 # openai_model:
 # perplexity_model:
 ---

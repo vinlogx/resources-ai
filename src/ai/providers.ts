@@ -32,7 +32,14 @@ const callers: Record<ProviderName, Caller> = {
         ],
         // Requests carry vehicle data (VINs); don't retain it at OpenAI beyond processing
         store: false,
-        ...(prompt.webSearch && { tools: [{ type: "web_search" as const }] }),
+        ...(prompt.webSearch && {
+          tools: [
+            {
+              type: "web_search" as const,
+              ...(prompt.searchContext && { search_context_size: prompt.searchContext }),
+            },
+          ],
+        }),
         ...(prompt.reasoning && { reasoning: { effort: prompt.reasoning } }),
         ...(prompt.temperature !== undefined && { temperature: prompt.temperature }),
         ...(jsonMode && { text: { format: { type: "json_object" as const } } }),

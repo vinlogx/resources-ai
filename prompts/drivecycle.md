@@ -1,6 +1,7 @@
 ---
 response: json_object
 reasoning: low
+cache_ttl: 7d
 # openai_model:
 # perplexity_model:
 ---
