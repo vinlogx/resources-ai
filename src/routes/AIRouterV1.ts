@@ -12,6 +12,7 @@ AIRouter.post('/drivecycle', new OpenAIV1Controller().getDriveCycle);
 AIRouter.post('/partlookup', new OpenAIV1Controller().getPartLookUp);
 AIRouter.post('/advisor', new OpenAIV1Controller().getAdvisorReport);
 AIRouter.post('/dtcDefinition', new OpenAIV1Controller().getDTCDefinition);
+AIRouter.post('/dtcLookup', new OpenAIV1Controller().getDTCLookup);
 
 
 export default AIRouter

@@ -135,6 +135,20 @@ export default class OpenAIV1Controller {
         }
     };
 
+    getDTCLookup = async (req: Request, res: Response): Promise<void> => {
+        try {
+            const userMessage = JSON.stringify(req.body.message);
+            const promptId = process.env.DTC_LOOKUP_PROMPT_ID || "";
+            const data = await this.makeRequest(userMessage, promptId);
+
+            res.json({ status: true, data });
+        } catch (err: any) {
+            console.error(err);
+            res.status(500).json({ message: "Failed to call Custom GPT", error: err.message });
+        }
+    };
+
+
     // Helper method for OpenAI platform prompt execution
     private makeRequest = async (content: string, promptId: string, version?: string): Promise<any> => {
         const response: any = await this.client.responses.create({
