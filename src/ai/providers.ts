@@ -2,7 +2,7 @@
 // referenced (no assistants, threads or stored prompt ids), so vendor feature retirements and
 // provider swaps are configuration, not code.
 //   - OpenAI:     Responses API (its primary API) with `instructions` + optional web_search tool
-//   - Perplexity: OpenAI-compatible Chat Completions (web search is built into its Sonar models)
+//   - Perplexity: Agent API (Open Responses compatible), an effort preset such as "fast" (web search included)
 import OpenAI from "openai";
 import { config, ProviderName } from "../config";
 import { NotConfiguredError, ProviderError } from "./errors";
@@ -13,6 +13,9 @@ export interface CompletionResult {
   model: string;
   text: string;
 }
+
+/** Perplexity Agent API presets, usable in PERPLEXITY_MODEL / perplexity_model in place of a model id */
+const PERPLEXITY_EFFORTS = ["fast", "low", "medium", "high", "xhigh", "ultra"];
 
 type Caller = (client: OpenAI, model: string, prompt: PromptDefinition, system: string, input: string, reqOpts: OpenAI.RequestOptions) => Promise<string>;
 
@@ -53,20 +56,22 @@ const callers: Record<ProviderName, Caller> = {
   },
 
   async perplexity(client, model, prompt, system, input, reqOpts) {
-    // Perplexity rejects response_format json_object (only json_schema), so JSON comes from the prompt
-    const completion = await client.chat.completions.create(
-      {
-        model,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: input },
-        ],
-        ...(prompt.temperature !== undefined && { temperature: prompt.temperature }),
-      },
-      reqOpts,
-    );
-    // Reasoning models prefix a <think> block
-    return (completion.choices[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "");
+    // Agent API (Open Responses compatible). Sonar Chat Completions was retired on 2026-09-27.
+    // An effort preset (fast/low/...) bundles model + web search; a direct model needs the tool.
+    // Retired Sonar names (sonar, sonar-pro) map to "fast", Perplexity's own migration default
+    const target = /^sonar/i.test(model) ? "fast" : model;
+    const body = {
+      ...(PERPLEXITY_EFFORTS.includes(target) ? { effort: target } : { model: target, tools: [{ type: "web_search" }] }),
+      instructions: system,
+      input,
+      ...(prompt.temperature !== undefined && { temperature: prompt.temperature }),
+    };
+    const response = await client.responses.create(body as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming, reqOpts);
+    if (response.status === "incomplete" || response.status === "failed") {
+      throw new ProviderError("perplexity", `${response.status} response`);
+    }
+    // Reasoning models may prefix a <think> block
+    return (response.output_text ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "");
   },
 };
 

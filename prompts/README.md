@@ -40,7 +40,7 @@ timeout_ms: 45000         # known-slow prompt: one attempt with this timeout, no
 cache_ttl: 7d             # reuse the answer for identical input (7d | 24h | 30m | seconds); omit = no cache
 temperature: 0.2          # optional; only for non-reasoning models
 openai_model: gpt-...     # optional per-endpoint override of OPENAI_MODEL
-perplexity_model: sonar   # optional per-endpoint override of PERPLEXITY_MODEL
+perplexity_model: low     # optional per-endpoint override of PERPLEXITY_MODEL (effort preset or model id)
 ---
 You are an automotive diagnostic assistant...
 (paste the full instructions from the OpenAI dashboard, including the JSON output format)

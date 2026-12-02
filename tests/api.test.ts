@@ -155,8 +155,13 @@ test("falls back to perplexity when openai fails; cleans think block, fences and
   assert.equal(res.headers.get("x-ai-fallback-from"), "openai");
   assert.deepEqual(await res.json(), { status: true, data: { ok: "pplx", list: ["a"] } });
   assert.equal(mockState.openai.calls.length, 1, "primary must not retry before falling back");
-  assert.equal(mockState.perplexity.calls[0].response_format, undefined);
-  assert.equal(mockState.perplexity.calls[0].messages[0].content, "Return JSON.");
+  // Perplexity Agent API: effort preset (PERPLEXITY_MODEL unset -> fast), prompt as instructions
+  const call = mockState.perplexity.calls[0];
+  assert.equal(call.effort, "fast");
+  assert.equal(call.model, undefined);
+  assert.equal(call.instructions, "Return JSON.");
+  assert.equal(call.input, JSON.stringify("x"));
+  assert.equal(call.text, undefined);
 });
 
 test("/v2/perplexity pins the provider; /v2/openai does not fall back", async () => {
@@ -174,6 +179,30 @@ test("/v2/perplexity pins the provider; /v2/openai does not fall back", async ()
   assert.equal(body.error, undefined, "provider detail must not leak in production");
   assert.ok(body.requestId);
   assert.equal(mockState.perplexity.calls.length, 0);
+});
+
+test("body ai_provider picks the provider for the request, without fallback", async () => {
+  reset();
+  const res = await post("/v1/summary", { message: "x", ai_provider: "Perplexity" });
+  assert.equal(res.headers.get("x-ai-provider"), "perplexity");
+  assert.equal(mockState.openai.calls.length, 0);
+
+  reset();
+  mockState.openai.fail = true;
+  const failed = await post("/v1/summary", { message: "x", ai_provider: "openai" });
+  assert.equal(failed.status, 502);
+  assert.equal(mockState.perplexity.calls.length, 0);
+
+  reset();
+  const fallback = await post("/v1/summary", { message: "x", ai_provider: "" });
+  assert.equal(fallback.headers.get("x-ai-provider"), "openai", "empty ai_provider uses the env chain");
+
+  const bad = await post("/v1/summary", { message: "x", ai_provider: "gemini" });
+  assert.equal(bad.status, 400);
+
+  reset();
+  const pinned = await post("/v2/openai/summary", { message: "x", ai_provider: "perplexity" });
+  assert.equal(pinned.headers.get("x-ai-provider"), "openai", "provider in the URL wins");
 });
 
 test("text endpoints return { reply }", async () => {
