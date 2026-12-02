@@ -9,7 +9,7 @@ const envFile = path.resolve(process.cwd(), ".env");
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 export type ProviderName = "openai" | "perplexity";
-const PROVIDERS: readonly ProviderName[] = ["openai", "perplexity"];
+export const PROVIDERS: readonly ProviderName[] = ["openai", "perplexity"];
 
 const str = (key: string, fallback = ""): string => (process.env[key] ?? fallback).trim();
 const int = (key: string, fallback: number): number => {
@@ -72,8 +72,9 @@ export const config = {
     },
     perplexity: {
       apiKey: str("PERPLEXITY_API_KEY"),
-      baseURL: str("PERPLEXITY_BASE_URL") || "https://api.perplexity.ai",
-      model: str("PERPLEXITY_MODEL") || "sonar-pro",
+      baseURL: str("PERPLEXITY_BASE_URL") || "https://api.perplexity.ai/v1",
+      // Agent API effort preset (fast | low | medium | high ...) or a model id such as openai/gpt-6-luna.
+      model: str("PERPLEXITY_MODEL") || "fast",
     },
   } satisfies Record<ProviderName, { apiKey: string; baseURL?: string; model: string }>,
 };

@@ -33,11 +33,12 @@ app.get("/", (_req: Request, res: Response) => {
 });
 
 app.use(authGuard);
-// v1: original contract used by gen3-apis, now provider-agnostic (env-selected + fallback)
+// v1: original contract used by gen3-apis, now provider-agnostic (env-selected + fallback,
+// or the body's `ai_provider` when given)
 app.use("/v1", createAIRouter(defaultChain));
 // v2: same contract; /v2/<provider>/... pins one provider (no fallback) for testing or side-by-side use
-app.use("/v2/openai", createAIRouter(() => ["openai"]));
-app.use("/v2/perplexity", createAIRouter(() => ["perplexity"]));
+app.use("/v2/openai", createAIRouter(() => ["openai"], { pinned: true }));
+app.use("/v2/perplexity", createAIRouter(() => ["perplexity"], { pinned: true }));
 app.use("/v2", createAIRouter(defaultChain));
 
 app.use((_req: Request, res: Response) => {

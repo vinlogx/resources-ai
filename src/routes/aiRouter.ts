@@ -1,5 +1,5 @@
 import { Request, Response, Router } from "express";
-import { config, ProviderName } from "../config";
+import { config, PROVIDERS, ProviderName } from "../config";
 import { runTask } from "../ai/AIService";
 import { BadRequestError } from "../ai/errors";
 import { AI_TASKS } from "../ai/tasks";
@@ -10,10 +10,25 @@ export const defaultChain = (): ProviderName[] =>
   [config.ai.provider, config.ai.fallbackProvider].filter((p): p is ProviderName => !!p);
 
 /**
- * Same endpoints and response shapes for every provider, so callers only change the base URL.
- * `chain` is the ordered list of providers to try for each request.
+ * Optional `ai_provider` in the request body ("openai" | "perplexity") pins that provider for
+ * the request (no fallback). Absent or empty = the env chain.
  */
-export function createAIRouter(chain: () => ProviderName[]): Router {
+function requestedProvider(body: unknown): ProviderName | undefined {
+  const raw = (body as { ai_provider?: unknown } | undefined)?.ai_provider;
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const name = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (!PROVIDERS.includes(name as ProviderName)) {
+    throw new BadRequestError(`"ai_provider" must be one of: ${PROVIDERS.join(", ")}`);
+  }
+  return name as ProviderName;
+}
+
+/**
+ * Same endpoints and response shapes for every provider, so callers only change the base URL.
+ * `chain` is the ordered list of providers to try for each request. With `pinned`, the URL
+ * already fixes the provider and a body `ai_provider` is ignored.
+ */
+export function createAIRouter(chain: () => ProviderName[], { pinned = false } = {}): Router {
   const router = Router();
   router.use(concurrencyLimit);
 
@@ -27,7 +42,8 @@ export function createAIRouter(chain: () => ProviderName[]): Router {
         throw new BadRequestError(`"message" exceeds ${config.maxMessageChars} characters`);
       }
 
-      const result = await runTask(task, message, chain());
+      const override = pinned ? undefined : requestedProvider(req.body);
+      const result = await runTask(task, message, override ? [override] : chain());
       res.setHeader("X-AI-Provider", result.provider);
       res.setHeader("X-AI-Cache", result.cached ? "HIT" : "MISS");
       if (result.failed.length) res.setHeader("X-AI-Fallback-From", result.failed.map((f) => f.provider).join(","));
